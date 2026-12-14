@@ -1,4 +1,5 @@
 #include "vitoconnect_sensor.h"
+#include <cstdint>
 
 namespace esphome {
 namespace vitoconnect {
@@ -23,7 +24,17 @@ void OPTOLINKSensor::decode(uint8_t* data, uint8_t length, Datapoint* dp) {
     for (uint8_t i=0; i<_length; i++) {
       tmp += data[i] << (i*8);
     }
-    float value = (tmp & _bit_mask) / 1.0f;
+
+    tmp = tmp & this->_bit_mask;                          // apply bitmask
+    
+    float value = 0;
+    if (this->_sign == true && tmp & 1<<(_length*8-1)) {  // check for negative number using MSB
+      tmp |= 0xFFFFFFFF << _length*8;                     // fill unused bytes with ones
+      value = static_cast<int32_t>(tmp) / 1.0f;
+    }
+    else {
+      value = tmp / 1.0f;
+    }
     publish_state(value);
   }
 }
@@ -55,6 +66,10 @@ void OPTOLINKSensor::encode(uint8_t* raw, uint8_t length, float data) {
 
 void OPTOLINKSensor::setBitMask(uint32_t bit_mask) {
   this->_bit_mask = bit_mask;
+}
+
+void OPTOLINKSensor::setSign(bool sign) {
+  this->_sign = sign;
 }
 
 }  // namespace vitoconnect
